@@ -32,7 +32,7 @@ class DbHelper {
   //insert une tache
   static Future<int> insertTask(String task) async {
     final db = await getDataBase();
-    return await db.insert('todos', {"task": task, "done": 0});
+    return db.insert('todos', {"task": task, "done": 0});
   }
 
   //modification
@@ -54,7 +54,7 @@ class DbHelper {
 
   //recuperation de toutes les taches
   static Future<List<Map<String, dynamic>>> getTasks() async {
-    final db = await getDataBase();
+    Database db = await getDataBase();
     return await db.query('todos');
   }
 }

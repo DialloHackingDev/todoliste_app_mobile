@@ -11,39 +11,57 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'todo app',
+      title: 'Mes Tâches',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
-        scaffoldBackgroundColor: const Color(0xFFF6F8FB),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.indigo,
+          brightness: Brightness.light,
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF5F7FA),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black87,
-          elevation: 1,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
           centerTitle: true,
-          titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          titleTextStyle: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+        cardTheme: const CardThemeData(
+          elevation: 8,
+          shadowColor: Color(
+            0x26008A,
+          ), // équivalent à Colors.indigo.withOpacity(0.15)
+          surfaceTintColor:
+              Colors.transparent, // Optionnel : évite l'effet tint Material 3
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(20)),
+          ),
+          clipBehavior: Clip.antiAlias,
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: Colors.white,
-          contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          hintStyle: TextStyle(color: Colors.grey.shade500),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 16,
+          ),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(12)),
+            borderRadius: BorderRadius.circular(16),
             borderSide: BorderSide.none,
           ),
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Colors.indigo, width: 2),
           ),
         ),
-        // cardTheme removed for compatibility with this SDK version.
-        textTheme: const TextTheme(
-          headlineSmall: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-          bodyLarge: TextStyle(fontSize: 16),
-          bodyMedium: TextStyle(fontSize: 14),
+        floatingActionButtonTheme: const FloatingActionButtonThemeData(
+          backgroundColor: Colors.indigo,
+          elevation: 8,
         ),
       ),
       home: const MyHomePage(),
@@ -58,188 +76,258 @@ class MyHomePage extends StatefulWidget {
   State<MyHomePage> createState() => _MyHomePageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
+class _MyHomePageState extends State<MyHomePage> with TickerProviderStateMixin {
   List<Map<String, dynamic>> _todos = [];
   final _controller = TextEditingController();
+  final _focusNode = FocusNode();
 
   Future<void> _addTask() async {
     if (_controller.text.isNotEmpty) {
       await DbHelper.insertTask(_controller.text);
       _controller.clear();
-      _fechTasks();
+      _fetchTasks();
+      _focusNode.unfocus();
     }
   }
 
-  void _fechTasks() async {
+  Future<void> _fetchTasks() async {
     final tasks = await DbHelper.getTasks();
     setState(() {
       _todos = tasks;
     });
   }
 
-  void _updateTask(int id, int done) async {
+  Future<void> _updateTask(int id, int done) async {
     await DbHelper.updateTask(id, done == 0 ? 1 : 0);
-    _fechTasks();
+    _fetchTasks();
   }
 
-  void _deleteTask(int id) async {
+  Future<void> _deleteTask(int id) async {
     await DbHelper.deleteTask(id);
-    _fechTasks();
+    _fetchTasks();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Tâche supprimée'),
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
 
   @override
   void initState() {
     super.initState();
-    _fechTasks();
+    _fetchTasks();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      resizeToAvoidBottomInset: true,
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: const Text('Mes tâches'),
-        elevation: 0,
-        backgroundColor: Colors.white,
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 6),
-              const Text(
-                'Organisez votre journée',
-                style: TextStyle(fontSize: 14, color: Colors.black54),
-              ),
-              const SizedBox(height: 12),
-
-              // Input row
-              Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).inputDecorationTheme.fillColor,
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.03),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: TextField(
-                        controller: _controller,
-                        decoration: const InputDecoration(
-                          hintText: 'Ajouter une tâche',
-                          border: InputBorder.none,
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
-                          ),
-                        ),
-                        onSubmitted: (_) => _addTask(),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  ElevatedButton(
-                    onPressed: _addTask,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 14,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Icon(Icons.add, size: 20),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 16),
-
-              // List
-              Expanded(
-                child: _todos.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Icon(
-                              Icons.checklist_rounded,
-                              size: 72,
-                              color: Colors.indigo,
-                            ),
-                            SizedBox(height: 12),
-                            Text(
-                              'Aucune tâche pour le moment',
-                              style: TextStyle(
-                                fontSize: 16,
-                                color: Colors.black54,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    : ListView.builder(
-                        itemCount: _todos.length,
-                        itemBuilder: (context, index) {
-                          final todo = _todos[index];
-                          return Dismissible(
-                            key: ValueKey(todo['id']),
-                            direction: DismissDirection.endToStart,
-                            background: Container(
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.only(right: 20),
-                              decoration: BoxDecoration(
-                                color: Colors.red.shade400,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(
-                                Icons.delete,
-                                color: Colors.white,
-                              ),
-                            ),
-                            onDismissed: (_) => _deleteTask(todo['id']),
-                            child: Card(
-                              child: ListTile(
-                                onTap: () =>
-                                    _updateTask(todo['id'], todo['done']),
-                                title: Text(
-                                  todo['task'],
-                                  style: TextStyle(
-                                    decoration: todo['done'] == 1
-                                        ? TextDecoration.lineThrough
-                                        : TextDecoration.none,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                                leading: Checkbox(
-                                  value: todo['done'] == 1,
-                                  onChanged: (_) =>
-                                      _updateTask(todo['id'], todo['done']),
-                                ),
-                                trailing: IconButton(
-                                  onPressed: () => _deleteTask(todo['id']),
-                                  icon: Icon(
-                                    Icons.more_vert,
-                                    color: Colors.grey.shade600,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-              ),
-            ],
+        title: const Text('Mes Tâches'),
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Colors.indigo, Colors.deepPurpleAccent],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
           ),
         ),
+      ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Colors.indigoAccent, Colors.white],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: [0.0, 0.3],
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 20),
+                Text(
+                  'Organisez votre journée avec style',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: Colors.white.withOpacity(0.9),
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                TextField(
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  decoration: const InputDecoration(
+                    hintText: 'Nouvelle tâche...',
+                    prefixIcon: Icon(Icons.edit_outlined),
+                  ),
+                  onSubmitted: (_) => _addTask(),
+                ),
+                const SizedBox(height: 24),
+                Expanded(
+                  child: _todos.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.task_alt_rounded,
+                                size: 100,
+                                color: Colors.indigo.withOpacity(0.6),
+                              ),
+                              const SizedBox(height: 24),
+                              Text(
+                                'Aucune tâche pour le moment',
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(color: Colors.grey.shade700),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Ajoutez-en une pour commencer !',
+                                style: TextStyle(
+                                  color: Colors.grey.shade600,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.builder(
+                          itemCount: _todos.length,
+                          itemBuilder: (context, index) {
+                            final todo = _todos[index];
+                            final bool isCompleted = todo['done'] == 1;
+
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: Dismissible(
+                                key: ValueKey(todo['id']),
+                                direction: DismissDirection.endToStart,
+                                background: Container(
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [Colors.redAccent, Colors.red],
+                                    ),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  alignment: Alignment.centerRight,
+                                  padding: const EdgeInsets.only(right: 32),
+                                  child: const Icon(
+                                    Icons.delete_forever,
+                                    color: Colors.white,
+                                    size: 32,
+                                  ),
+                                ),
+                                onDismissed: (_) => _deleteTask(todo['id']),
+                                child: ScaleTransition(
+                                  scale: Tween<double>(begin: 0.95, end: 1.0)
+                                      .animate(
+                                        CurvedAnimation(
+                                          parent: AnimationController(
+                                            vsync: this,
+                                            duration: const Duration(
+                                              milliseconds: 400,
+                                            ),
+                                          )..forward(),
+                                          curve: Curves.easeOutBack,
+                                        ),
+                                      ),
+                                  child: Card(
+                                    color: isCompleted
+                                        ? Colors.grey.shade50.withOpacity(0.8)
+                                        : Colors.white,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(20),
+                                        gradient: isCompleted
+                                            ? null
+                                            : LinearGradient(
+                                                colors: [
+                                                  Colors.indigo.withOpacity(
+                                                    0.05,
+                                                  ),
+                                                  Colors.white,
+                                                ],
+                                                begin: Alignment.topLeft,
+                                                end: Alignment.bottomRight,
+                                              ),
+                                      ),
+                                      child: ListTile(
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal: 20,
+                                              vertical: 12,
+                                            ),
+                                        leading: Transform.scale(
+                                          scale: 1.2,
+                                          child: Checkbox(
+                                            value: isCompleted,
+                                            activeColor: Colors.indigo,
+                                            checkColor: Colors.white,
+                                            shape: const CircleBorder(),
+                                            side: BorderSide(
+                                              color: Colors.indigo.withOpacity(
+                                                0.6,
+                                              ),
+                                              width: 2,
+                                            ),
+                                            onChanged: (_) => _updateTask(
+                                              todo['id'],
+                                              todo['done'],
+                                            ),
+                                          ),
+                                        ),
+                                        title: Text(
+                                          todo['task'],
+                                          style: TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w600,
+                                            decoration: isCompleted
+                                                ? TextDecoration.lineThrough
+                                                : TextDecoration.none,
+                                            decorationThickness: 2.5,
+                                            color: isCompleted
+                                                ? Colors.grey.shade500
+                                                : Colors.black87,
+                                          ),
+                                        ),
+                                        trailing: isCompleted
+                                            ? Icon(
+                                                Icons.check_circle,
+                                                color: Colors.green.shade600,
+                                                size: 28,
+                                              )
+                                            : null,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _addTask(),
+        child: const Icon(Icons.add, size: 30),
       ),
     );
   }
